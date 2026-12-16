@@ -1,195 +1,993 @@
-Access Control: Database
-SCA
-47
-47
-WebInspect
-0
-0
-SecurityScope
-Total
-0
-0
-47
-47
-High
-Package: .com.fincore.TemplateConfigurationService.service.impl
-src/main/java/com/fincore/TemplateConfigurationService/service/impl/
-TemplateServiceImpl.java, line 199 (Access Control: Database)
-High
+Package: com.fincore.TemplateConfigurationService.cache
+src/main/java/com/fincore/TemplateConfigurationService/cache/
+TemplateCacheEvictor.java, line 43 (Access Control: Database) High
 Issue Details
 Kingdom: Security Features
 Scan Engine: SCA (Data Flow)
-Dec 16, 2026, 7:29 AM
-© Copyright [2008-2026] Micro Focus or one of its affiliates.
-7
-Dec 16, 2026, 7:29 AM
-© Copyright [2008-2026] Micro Focus or one of its affiliates.
-8
-Access Control: Database High
-Package: .com.fincore.TemplateConfigurationService.service.impl
-src/main/java/com/fincore/TemplateConfigurationService/service/impl/
-TemplateServiceImpl.java, line 199 (Access Control: Database) High
 Source Details
-Source: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository
-.findByTemplateId()
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportIdAndStatus()
 From: com.fincore.TemplateConfigurationService.service.impl.TemplateServiceImpl.cre
 ateOrUpdateTemplate
 File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateS
-erviceImpl.java:121
-118  // If it's a NEW version, we treat every variant as a new record linked to the new templateId.
-119  Map<String, ReportVariant> existingVariantMap = new HashMap<>();
-120  if (!isNewVersion) {
-121  existingVariantMap = variantRepository.findByTemplateId(currentTemplateId)
-122  .stream().collect(Collectors.toMap(ReportVariant::getVariantCode, v -> v));
-123  }
-124 
+erviceImpl.java:66
+63  }
+64 
+65  // 2. Determine Versioning Logic
+66  Optional<ReportTemplate> existingOpt = templateRepository.findFirstByReportIdAndStatus(reportId, 
+"ACTIVE");
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+10
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.cache
+src/main/java/com/fincore/TemplateConfigurationService/cache/
+TemplateCacheEvictor.java, line 43 (Access Control: Database) High
+67  ReportTemplate targetTemplate;
+68  boolean isNewVersion = false;
+69  String previousTemplateId = null;
 Sink Details
-Sink: com.fincore.TemplateConfigurationService.repository.VariantParamDefRepository.deleteByVariantId()
-Enclosing Method: accept()
-File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateServiceImpl.java:199
-Taint Flags: NUMBER, PRIMARY_KEY
-196  existingVariantMap.values().stream()
-197  .filter(v -> !incomingCodes.contains(v.getVariantCode()))
-198  .forEach(v -> {
-199  paramRepository.deleteByVariantId(v.getVariantId());
-200  filterRuleRepository.deleteByVariantId(v.getVariantId());
-201  variantRepository.delete(v);
-202  });
-src/main/java/com/fincore/TemplateConfigurationService/service/impl/
-TemplateServiceImpl.java, line 200 (Access Control: Database) High
+Sink: org.springframework.data.redis.core.RedisTemplate.delete()
+Enclosing Method: evictReportBuilderCache()
+File: src/main/java/com/fincore/TemplateConfigurationService/cache/TemplateCacheEvictor.java:43
+Taint Flags: PRIMARY_KEY, XSS
+40  }
+41 
+42  try {
+43  redisTemplate.delete(TEMPLATE_CACHE_PREFIX + templateId);
+44 
+45  String variantKeyPattern = VARIANT_CACHE_PREFIX + templateId + ":*";
+46  Set<String> variantKeys = new HashSet<>();
+Package: com.fincore.TemplateConfigurationService.diffexport.adapter
+src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/
+JpaTemplateContentLoader.java, line 82 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.diffexport.adapter.TemplateVersion
+QueryRepository.findById()
+From: com.fincore.TemplateConfigurationService.diffexport.adapter.JpaTemplateConten
+tLoader.loadLive
+File: src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/Jpa
+TemplateContentLoader.java:75
+72  // ------------------------------------------------------------------ live
+73 
+74  private TemplateContent loadLive(VersionInfo v) {
+75  ReportTemplate t = templateRepository.findById(v.storageId())
+76  .orElseThrow(() -> new VersionNotFoundException("Template " + v.storageId() + " no longer exists"));
+77  Map<String, Object> template = parseTemplate(t.getTemplateJson(), v);
+78  return new TemplateContent(template, liveVariants(t.getTemplateId()), List.of());
+Sink Details
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+11
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.diffexport.adapter
+src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/
+JpaTemplateContentLoader.java, line 82 (Access Control: Database) High
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: liveVariants()
+File: src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/JpaTemplateContentLoader.java:82
+Taint Flags: PRIMARY_KEY, XSS
+79  }
+80 
+81  private List<Object> liveVariants(String templateId) {
+82  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+83  if (variants.isEmpty()) {
+84  return List.of();
+85  }
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 294 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleUpdate
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:271
+268 
+269  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+270 
+271  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+272 
+273  archiveTemplate(template, request.getExecutorId(), now);
+274  int newVersion = Optional.ofNullable(template.getCreatedFrom()).isPresent() ? 
+findVersion(template.getTemplateId(), template.getVersionNo()) : template.getVersionNo() + 1;
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportTemplateHistoryRepository.getLatestVersion()
+Enclosing Method: findVersion()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:294
+Taint Flags: PRIMARY_KEY, XSS
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+12
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 294 (Access Control: Database) High
+291  }
+292 
+293  private int findVersion(String templateId, int version) {
+294  return reportTemplateHistoryRepository.getLatestVersion(templateId).orElse(version) + 1;
+295  }
+296 
+297  @Transactional
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 379 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleDelete
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:350
+347  }
+348 
+349  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+350  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+351 
+352  String templateId = template.getTemplateId();
+353 
+Sink Details
+Sink: 
+com.fincore.TemplateConfigurationService.repository.ReportTemplateHistoryRepository.findByTemplateIdAndVersionNo()
+Enclosing Method: archiveTemplate()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:379
+Taint Flags: PRIMARY_KEY, XSS
+376  @Transactional
+377  private void archiveTemplate(ReportTemplate template, String archivedBy, LocalDateTime archivedAt) {
+378  String variantsSnapshot = fetchVariantsAsJson(template.getTemplateId());
+379  if (reportTemplateHistoryRepository.findByTemplateIdAndVersionNo(template.getTemplateId(), template.getVersionNo()).isPresent()) 
+{
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+13
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 379 (Access Control: Database) High
+380  return;
+381  }
+382  ReportTemplateHistory history = 
+ReportTemplateHistory.builder().templateId(template.getTemplateId()).versionNo(template.getVersionNo()).reportId(template.getReportId()).templateName(template.getTemplateName()).description(template.getDescription()).status("INACTIVE").templateJson(template.getTemplateJson()).variantsJson(variantsSnapshot).createdBy(template.getCreatedBy()).createdAt(template.getCreatedAt()).archivedBy(archivedBy).archivedAt(archivedAt).remarks(template.getRemarks()).build();
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleDelete
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:350
+347  }
+348 
+349  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+350  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+351 
+352  String templateId = template.getTemplateId();
+353 
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: fetchVariantsAsDtos()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:128
+Taint Flags: PRIMARY_KEY, XSS
+125 
+126  // NEW (Extracted from old fetchVariantsAsJson): Builds a list of VariantDto objects
+127  private List<VariantDto> fetchVariantsAsDtos(String templateId) {
+128  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+129  List<VariantDto> dtos = new ArrayList<>();
+130  for (ReportVariant variant : variants) {
+131  List<VariantParamDef> params = paramRepository.findByVariantIdIn(List.of(variant.getVariantId()));
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+14
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 481 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportIdAndStatus()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleCreate
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:246
+243 
+244  List<String> affectedTemplateIds = new ArrayList<>();
+245 
+246  reportTemplateRepository.findFirstByReportIdAndStatus(reportId, "ACTIVE").ifPresent(existing -> {
+247  affectedTemplateIds.add(existing.getTemplateId());
+248  archiveTemplate(existing, request.getExecutorId(), now);
+249  deleteVariants(existing.getTemplateId());
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: deleteVariants()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:481
+Taint Flags: PRIMARY_KEY, XSS
+478 
+479 
+480  private void deleteVariants(String templateId) {
+481  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+482  if (variants.isEmpty()) {
+483  return;
+484  }
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+15
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleUpdate
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:271
+268 
+269  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+270 
+271  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+272 
+273  archiveTemplate(template, request.getExecutorId(), now);
+274  int newVersion = Optional.ofNullable(template.getCreatedFrom()).isPresent() ? 
+findVersion(template.getTemplateId(), template.getVersionNo()) : template.getVersionNo() + 1;
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: fetchVariantsAsDtos()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:128
+Taint Flags: PRIMARY_KEY, XSS
+125 
+126  // NEW (Extracted from old fetchVariantsAsJson): Builds a list of VariantDto objects
+127  private List<VariantDto> fetchVariantsAsDtos(String templateId) {
+128  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+129  List<VariantDto> dtos = new ArrayList<>();
+130  for (ReportVariant variant : variants) {
+131  List<VariantParamDef> params = paramRepository.findByVariantIdIn(List.of(variant.getVariantId()));
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportIdAndStatus()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleCreate
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:246
+243 
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+16
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+244  List<String> affectedTemplateIds = new ArrayList<>();
+245 
+246  reportTemplateRepository.findFirstByReportIdAndStatus(reportId, "ACTIVE").ifPresent(existing -> {
+247  affectedTemplateIds.add(existing.getTemplateId());
+248  archiveTemplate(existing, request.getExecutorId(), now);
+249  deleteVariants(existing.getTemplateId());
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: fetchVariantsAsDtos()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:128
+Taint Flags: PRIMARY_KEY, XSS
+125 
+126  // NEW (Extracted from old fetchVariantsAsJson): Builds a list of VariantDto objects
+127  private List<VariantDto> fetchVariantsAsDtos(String templateId) {
+128  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+129  List<VariantDto> dtos = new ArrayList<>();
+130  for (ReportVariant variant : variants) {
+131  List<VariantParamDef> params = paramRepository.findByVariantIdIn(List.of(variant.getVariantId()));
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 489 (Access Control: Database) High
 Issue Details
 Kingdom: Security Features
 Scan Engine: SCA (Data Flow)
 Source Details
 Source: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository
 .findByTemplateId()
-From: com.fincore.TemplateConfigurationService.service.impl.TemplateServiceImpl.cre
-ateOrUpdateTemplate
-File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateS
-erviceImpl.java:121
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.deleteVariants
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:481
+478 
+479 
+480  private void deleteVariants(String templateId) {
+481  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+482  if (variants.isEmpty()) {
+483  return;
+484  }
 Dec 16, 2026, 7:29 AM
 © Copyright [2008-2026] Micro Focus or one of its affiliates.
-9
+17
 Access Control: Database High
-Package: .com.fincore.TemplateConfigurationService.service.impl
-src/main/java/com/fincore/TemplateConfigurationService/service/impl/
-TemplateServiceImpl.java, line 200 (Access Control: Database) High
-118  // If it's a NEW version, we treat every variant as a new record linked to the new templateId.
-119  Map<String, ReportVariant> existingVariantMap = new HashMap<>();
-120  if (!isNewVersion) {
-121  existingVariantMap = variantRepository.findByTemplateId(currentTemplateId)
-122  .stream().collect(Collectors.toMap(ReportVariant::getVariantCode, v -> v));
-123  }
-124 
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 489 (Access Control: Database) High
 Sink Details
 Sink: com.fincore.TemplateConfigurationService.repository.FilterRuleRepository.deleteByVariantId()
-Enclosing Method: accept()
-File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateServiceImpl.java:200
+Enclosing Method: deleteVariants()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:489
 Taint Flags: NUMBER, PRIMARY_KEY
-197  .filter(v -> !incomingCodes.contains(v.getVariantCode()))
-198  .forEach(v -> {
-199  paramRepository.deleteByVariantId(v.getVariantId());
-200  filterRuleRepository.deleteByVariantId(v.getVariantId());
-201  variantRepository.delete(v);
-202  });
-203  
-----------------------------------------------
-
-        // 4. Sync Variants and Params
-        // If it's the SAME version, we update by variantCode.
-        // If it's a NEW version, we treat every variant as a new record linked to the new templateId.
-        Map<String, ReportVariant> existingVariantMap = new HashMap<>();
-        if (!isNewVersion) {
-            existingVariantMap = variantRepository.findByTemplateId(currentTemplateId)
-                    .stream().collect(Collectors.toMap(ReportVariant::getVariantCode, v -> v));
-        }
-
-        for (VariantDto dto : payload.getVariants()) {
-            ReportVariant variant;
-
-            // Logic: Use existing record if updating same version, otherwise create new row
-            if (!isNewVersion && existingVariantMap.containsKey(dto.getVariantCode())) {
-                variant = existingVariantMap.get(dto.getVariantCode());
-            } else {
-                variant = new ReportVariant();
-                variant.setTemplateId(currentTemplateId); // Links to the NEW template record
-                variant.setVariantCode(dto.getVariantCode());
-                variant.setCreatedAt(now);
-                variant.setCreatedBy(userId);
-            }
-
-            variant.setVariantName(dto.getVariantName());
-            variant.setDescription(dto.getDescription());
-//        variant.setStatus(dto.getStatus());
-            if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
-                variant.setStatus(dto.getStatus());
-            } else if (variant.getStatus() == null) {
-                variant.setStatus("ACTIVE");
-            }
-            variant.setUpdatedAt(now);
-            variant.setUpdatedBy(userId);
-
-            ReportVariant savedVariant = variantRepository.saveAndFlush(variant);
-            Long variantId = savedVariant.getVariantId();
-
-            // 5. Update Params & Rules (Always refresh child lists for the current variant row)
-            paramRepository.deleteByVariantId(variantId);
-            filterRuleRepository.deleteByVariantId(variantId);
-
-            if (dto.getParams() != null) {
-                for (VariantParamDto p : dto.getParams()) {
-                    paramRepository.save(VariantParamDef.builder()
-                            .reportVariant(savedVariant)
-                            .paramName(p.getParamName())
-                            .label(p.getLabel())
-                            .paramType(p.getParamType())
-                            .required(p.isRequired() ? "Y" : "N")
-                            .multiVal(p.isMultiValued() ? "Y" : "N")
-                            .uiHint(p.getUiHint())
-                            .validation(p.getValidation())
-                            .createdAt(now)
-                            .build());
-                }
-            }
-
-            if (dto.getFilterRules() != null) {
-                for (FilterRuleDto r : dto.getFilterRules()) {
-                    filterRuleRepository.save(FilterRule.builder()
-                            .reportVariant(savedVariant)
-                            .dbColumn(r.getDbColumn())
-                            .operator(r.getOperator())
-                            .paramName(r.getParamName())
-                            .scopeType(r.getScopeType())
-                            .scopeValue(r.getScopeValue())
-                            .createdAt(now)
-                            .build());
-                }
-            }
-        }
-
-        // -----------------------------
-        // 6. DELETE REMOVED VARIANTS
-        // -----------------------------
-        // 6. Cleanup removed variants (Only for in-place updates)
-        if (!isNewVersion) {
-            Set<String> incomingCodes = payload.getVariants().stream()
-                    .map(VariantDto::getVariantCode).collect(Collectors.toSet());
-
-            existingVariantMap.values().stream()
-                    .filter(v -> !incomingCodes.contains(v.getVariantCode()))
-                    .forEach(v -> {
-                        paramRepository.deleteByVariantId(v.getVariantId());
-                        filterRuleRepository.deleteByVariantId(v.getVariantId());
-                        variantRepository.delete(v);
-                    });
-        }
-
-        // 7. Evict Report Builder's Redis cache now that the save committed cleanly
-        cacheEvictor.evictReportBuilderCache(currentTemplateId);
-        if (previousTemplateId != null) {
-            cacheEvictor.evictReportBuilderCache(previousTemplateId);
-        }
-
-        return savedTemplate;
-    }
-
+486  for (ReportVariant variant : variants) {
+487  Long variantId = variant.getVariantId();
+488  paramRepository.deleteByVariantId(variantId);
+489  filterRuleRepository.deleteByVariantId(variantId);
+490  variantRepository.delete(variant);
+491  }
+492 
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 379 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleUpdate
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:271
+268 
+269  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+270 
+271  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+272 
+273  archiveTemplate(template, request.getExecutorId(), now);
+274  int newVersion = Optional.ofNullable(template.getCreatedFrom()).isPresent() ? 
+findVersion(template.getTemplateId(), template.getVersionNo()) : template.getVersionNo() + 1;
+Sink Details
+Sink: 
+com.fincore.TemplateConfigurationService.repository.ReportTemplateHistoryRepository.findByTemplateIdAndVersionNo()
+Enclosing Method: archiveTemplate()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:379
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+18
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 379 (Access Control: Database) High
+Taint Flags: PRIMARY_KEY, XSS
+376  @Transactional
+377  private void archiveTemplate(ReportTemplate template, String archivedBy, LocalDateTime archivedAt) {
+378  String variantsSnapshot = fetchVariantsAsJson(template.getTemplateId());
+379  if (reportTemplateHistoryRepository.findByTemplateIdAndVersionNo(template.getTemplateId(), template.getVersionNo()).isPresent()) 
+{
+380  return;
+381  }
+382  ReportTemplateHistory history = 
+ReportTemplateHistory.builder().templateId(template.getTemplateId()).versionNo(template.getVersionNo()).reportId(template.getReportId()).templateName(template.getTemplateName()).description(template.getDescription()).status("INACTIVE").templateJson(template.getTemplateJson()).variantsJson(variantsSnapshot).createdBy(template.getCreatedBy()).createdAt(template.getCreatedAt()).archivedBy(archivedBy).archivedAt(archivedAt).remarks(template.getRemarks()).build();
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 481 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleUpdate
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:271
+268 
+269  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+270 
+271  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+272 
+273  archiveTemplate(template, request.getExecutorId(), now);
+274  int newVersion = Optional.ofNullable(template.getCreatedFrom()).isPresent() ? 
+findVersion(template.getTemplateId(), template.getVersionNo()) : template.getVersionNo() + 1;
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: deleteVariants()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:481
+Taint Flags: PRIMARY_KEY, XSS
+478 
+479 
+480  private void deleteVariants(String templateId) {
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+19
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 481 (Access Control: Database) High
+481  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+482  if (variants.isEmpty()) {
+483  return;
+484  }
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 379 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleRollback
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:306
+303  }
+304 
+305  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+306  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+307 
+308  archiveTemplate(template, request.getExecutorId(), now);
+309  log.info("Archived active template!");
+Sink Details
+Sink: 
+com.fincore.TemplateConfigurationService.repository.ReportTemplateHistoryRepository.findByTemplateIdAndVersionNo()
+Enclosing Method: archiveTemplate()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:379
+Taint Flags: PRIMARY_KEY, XSS
+376  @Transactional
+377  private void archiveTemplate(ReportTemplate template, String archivedBy, LocalDateTime archivedAt) {
+378  String variantsSnapshot = fetchVariantsAsJson(template.getTemplateId());
+379  if (reportTemplateHistoryRepository.findByTemplateIdAndVersionNo(template.getTemplateId(), template.getVersionNo()).isPresent()) 
+{
+380  return;
+381  }
+382  ReportTemplateHistory history = 
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+20
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 379 (Access Control: Database) High
+ReportTemplateHistory.builder().templateId(template.getTemplateId()).versionNo(template.getVersionNo()).reportId(template.getReportId()).templateName(template.getTemplateName()).description(template.getDescription()).status("INACTIVE").templateJson(template.getTemplateJson()).variantsJson(variantsSnapshot).createdBy(template.getCreatedBy()).createdAt(template.getCreatedAt()).archivedBy(archivedBy).archivedAt(archivedAt).remarks(template.getRemarks()).build();
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 481 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleDelete
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:350
+347  }
+348 
+349  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+350  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+351 
+352  String templateId = template.getTemplateId();
+353 
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: deleteVariants()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:481
+Taint Flags: PRIMARY_KEY, XSS
+478 
+479 
+480  private void deleteVariants(String templateId) {
+481  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+482  if (variants.isEmpty()) {
+483  return;
+484  }
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 488 (Access Control: Database) High
+Issue Details
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+21
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 488 (Access Control: Database) High
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository
+.findByTemplateId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.deleteVariants
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:481
+478 
+479 
+480  private void deleteVariants(String templateId) {
+481  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+482  if (variants.isEmpty()) {
+483  return;
+484  }
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.VariantParamDefRepository.deleteByVariantId()
+Enclosing Method: deleteVariants()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:488
+Taint Flags: NUMBER, PRIMARY_KEY
+485 
+486  for (ReportVariant variant : variants) {
+487  Long variantId = variant.getVariantId();
+488  paramRepository.deleteByVariantId(variantId);
+489  filterRuleRepository.deleteByVariantId(variantId);
+490  variantRepository.delete(variant);
+491  }
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 379 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportIdAndStatus()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+22
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 379 (Access Control: Database) High
+iceImpl.handleCreate
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:246
+243 
+244  List<String> affectedTemplateIds = new ArrayList<>();
+245 
+246  reportTemplateRepository.findFirstByReportIdAndStatus(reportId, "ACTIVE").ifPresent(existing -> {
+247  affectedTemplateIds.add(existing.getTemplateId());
+248  archiveTemplate(existing, request.getExecutorId(), now);
+249  deleteVariants(existing.getTemplateId());
+Sink Details
+Sink: 
+com.fincore.TemplateConfigurationService.repository.ReportTemplateHistoryRepository.findByTemplateIdAndVersionNo()
+Enclosing Method: archiveTemplate()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:379
+Taint Flags: PRIMARY_KEY, XSS
+376  @Transactional
+377  private void archiveTemplate(ReportTemplate template, String archivedBy, LocalDateTime archivedAt) {
+378  String variantsSnapshot = fetchVariantsAsJson(template.getTemplateId());
+379  if (reportTemplateHistoryRepository.findByTemplateIdAndVersionNo(template.getTemplateId(), template.getVersionNo()).isPresent()) 
+{
+380  return;
+381  }
+382  ReportTemplateHistory history = 
+ReportTemplateHistory.builder().templateId(template.getTemplateId()).versionNo(template.getVersionNo()).reportId(template.getReportId()).templateName(template.getTemplateName()).description(template.getDescription()).status("INACTIVE").templateJson(template.getTemplateJson()).variantsJson(variantsSnapshot).createdBy(template.getCreatedBy()).createdAt(template.getCreatedAt()).archivedBy(archivedBy).archivedAt(archivedAt).remarks(template.getRemarks()).build();
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportIdAndStatus()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.createRequest
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:81
+78  }
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+23
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+79 
+80  if (dto.getChangeType() == ChangeType.UPDATE) {
+81  ReportTemplate activeTemplate = reportTemplateRepository.findFirstByReportIdAndStatus(targetId, 
+"ACTIVE").orElseThrow(() -> new BadRequestException("Active template not found for reportId: " + targetId));
+82 
+83  // Reconstruct the old active template payload
+84  TemplatePayload oldPayload = parseOldTemplate(activeTemplate.getTemplateJson());
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: fetchVariantsAsDtos()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:128
+Taint Flags: PRIMARY_KEY, XSS
+125 
+126  // NEW (Extracted from old fetchVariantsAsJson): Builds a list of VariantDto objects
+127  private List<VariantDto> fetchVariantsAsDtos(String templateId) {
+128  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+129  List<VariantDto> dtos = new ArrayList<>();
+130  for (ReportVariant variant : variants) {
+131  List<VariantParamDef> params = paramRepository.findByVariantIdIn(List.of(variant.getVariantId()));
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportId()
+From: com.fincore.TemplateConfigurationService.requests.service.TemplateRequestServ
+iceImpl.handleRollback
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/Templ
+ateRequestServiceImpl.java:306
+303  }
+304 
+305  LocalDateTime now = LocalDateTime.now(IST_ZONE);
+306  ReportTemplate template = reportTemplateRepository.findFirstByReportId(targetId).orElseThrow(() -> new 
+TemplateNotFoundException("Template not found for reportId: " + targetId));
+307 
+308  archiveTemplate(template, request.getExecutorId(), now);
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+24
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.requests.service
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 128 (Access Control: Database) High
+309  log.info("Archived active template!");
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: fetchVariantsAsDtos()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:128
+Taint Flags: PRIMARY_KEY, XSS
+125 
+126  // NEW (Extracted from old fetchVariantsAsJson): Builds a list of VariantDto objects
+127  private List<VariantDto> fetchVariantsAsDtos(String templateId) {
+128  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+129  List<VariantDto> dtos = new ArrayList<>();
+130  for (ReportVariant variant : variants) {
+131  List<VariantParamDef> params = paramRepository.findByVariantIdIn(List.of(variant.getVariantId()));
+Package: com.fincore.TemplateConfigurationService.service.impl
+src/main/java/com/fincore/TemplateConfigurationService/service/impl/
+TemplateDiffServiceImpl.java, line 49 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportIdAndStatus()
+From: com.fincore.TemplateConfigurationService.service.impl.TemplateDiffServiceImpl
+.compareByRequestId
+File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateD
+iffServiceImpl.java:44
+41  String reportId = newTemplate.getTemplate().getReportMeta().getReportId();
+42 
+43  ReportTemplate oldEntity = reportTemplateRepository
+44  .findFirstByReportIdAndStatus(reportId, "ACTIVE")
+45  .orElseThrow(() -> new IllegalStateException("Active template not found"));
+46 
+47  TemplatePayload oldTemplate = parseTemplate(oldEntity.getTemplateJson(), "stored template");
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: compareByRequestId()
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+25
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.service.impl
+src/main/java/com/fincore/TemplateConfigurationService/service/impl/
+TemplateDiffServiceImpl.java, line 49 (Access Control: Database) High
+File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateDiffServiceImpl.java:49
+Taint Flags: PRIMARY_KEY, XSS
+46 
+47  TemplatePayload oldTemplate = parseTemplate(oldEntity.getTemplateJson(), "stored template");
+48 
+49  List<VariantDto> oldVariants = reportVariantRepository.findByTemplateId(oldEntity.getTemplateId())
+50  .stream()
+51  .map(this::mapToVariantDto).toList();
+52 
+src/main/java/com/fincore/TemplateConfigurationService/service/impl/
+TemplateServiceImpl.java, line 121 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportTemplateRepositor
+y.findFirstByReportIdAndStatus()
+From: com.fincore.TemplateConfigurationService.service.impl.TemplateServiceImpl.cre
+ateOrUpdateTemplate
+File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateS
+erviceImpl.java:66
+63  }
+64 
+65  // 2. Determine Versioning Logic
+66  Optional<ReportTemplate> existingOpt = templateRepository.findFirstByReportIdAndStatus(reportId, 
+"ACTIVE");
+67  ReportTemplate targetTemplate;
+68  boolean isNewVersion = false;
+69  String previousTemplateId = null;
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository.findByTemplateId()
+Enclosing Method: createOrUpdateTemplate()
+File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateServiceImpl.java:121
+Taint Flags: PRIMARY_KEY, XSS
+118  // If it's a NEW version, we treat every variant as a new record linked to the new templateId.
+119  Map<String, ReportVariant> existingVariantMap = new HashMap<>();
+120  if (!isNewVersion) {
+121  existingVariantMap = variantRepository.findByTemplateId(currentTemplateId)
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+26
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.service.impl
+src/main/java/com/fincore/TemplateConfigurationService/service/impl/
+TemplateServiceImpl.java, line 121 (Access Control: Database) High
+122  .stream().collect(Collectors.toMap(ReportVariant::getVariantCode, v -> v));
+123  }
+124 
+src/main/java/com/fincore/TemplateConfigurationService/service/impl/
+TemplateServiceImpl.java, line 347 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository
+.findByTemplateId()
+From: com.fincore.TemplateConfigurationService.service.impl.TemplateServiceImpl.cle
+arAllVariants
+File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateS
+erviceImpl.java:340
+337  // ========================================================================
+338 
+339  private void clearAllVariants(String templateId) {
+340  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+341 
+342  if(variants.isEmpty()){
+343  return;
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.FilterRuleRepository.deleteByVariantId()
+Enclosing Method: clearAllVariants()
+File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateServiceImpl.java:347
+Taint Flags: NUMBER, PRIMARY_KEY
+344  }
+345  for (ReportVariant v : variants) {
+346  paramRepository.deleteByVariantId(v.getVariantId());
+347  filterRuleRepository.deleteByVariantId(v.getVariantId());
+348  }
+349  variantRepository.deleteAll(variants);
+350  }
+src/main/java/com/fincore/TemplateConfigurationService/service/impl/
+TemplateServiceImpl.java, line 346 (Access Control: Database) High
+Issue Details
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+27
+Access Control: Database High
+Package: com.fincore.TemplateConfigurationService.service.impl
+src/main/java/com/fincore/TemplateConfigurationService/service/impl/
+TemplateServiceImpl.java, line 346 (Access Control: Database) High
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: com.fincore.TemplateConfigurationService.repository.ReportVariantRepository
+.findByTemplateId()
+From: com.fincore.TemplateConfigurationService.service.impl.TemplateServiceImpl.cle
+arAllVariants
+File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateS
+erviceImpl.java:340
+337  // ========================================================================
+338 
+339  private void clearAllVariants(String templateId) {
+340  List<ReportVariant> variants = variantRepository.findByTemplateId(templateId);
+341 
+342  if(variants.isEmpty()){
+343  return;
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.repository.VariantParamDefRepository.deleteByVariantId()
+Enclosing Method: clearAllVariants()
+File: src/main/java/com/fincore/TemplateConfigurationService/service/impl/TemplateServiceImpl.java:346
+Taint Flags: NUMBER, PRIMARY_KEY
+343  return;
+344  }
+345  for (ReportVariant v : variants) {
+346  paramRepository.deleteByVariantId(v.getVariantId());
+347  filterRuleRepository.deleteByVariantId(v.getVariantId());
+348  }
+349  variantRepository.deleteAll(variants);
+URL: null
+src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/
+JpaRequestEventSource.java, line 25 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: export(0)
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+28
+Access Control: Database High
+URL: null
+src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/
+JpaRequestEventSource.java, line 25 (Access Control: Database) High
+From: com.fincore.TemplateConfigurationService.controller.TemplateDiffExportControl
+ler.export
+File: src/main/java/com/fincore/TemplateConfigurationService/controller/TemplateDif
+fExportController.java:49
+URL: null
+46  private final JwtUtil jwtUtil;
+47 
+48  @PostMapping("/export")
+49  public void export(@Valid @RequestBody DiffExportRequest request,
+50  @RequestHeader("Authorization") String token,
+51  HttpServletResponse response) throws IOException {
+52  DiffReportExporter exporter = exporters.require(DiffExportRequestMapper.formatOf(request));
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.diffexport.adapter.RequestEventQueryRepository.findApprovedEvents()
+Enclosing Method: approvedEvents()
+File: src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/JpaRequestEventSource.java:25
+Taint Flags: PRIMARY_KEY, WEB, XSS
+22  @Override
+23  @Transactional(readOnly = true)
+24  public List<AuditEvent> approvedEvents(String reportId, LocalDateTime afterExclusive, LocalDateTime untilInclusive) {
+25  List<Object[]> rows = repository.findApprovedEvents(reportId, RequestStatus.ACCEPTED.getCode(), afterExclusive, untilInclusive);
+26  List<AuditEvent> out = new ArrayList<>(rows.size());
+27  for (Object[] row : rows) {
+28  out.add(RequestEventMapper.fromRow(row));
+src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/
+JpaVersionCatalog.java, line 35 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: export(0)
+From: com.fincore.TemplateConfigurationService.controller.TemplateDiffExportControl
+ler.export
+File: src/main/java/com/fincore/TemplateConfigurationService/controller/TemplateDif
+fExportController.java:49
+URL: null
+46  private final JwtUtil jwtUtil;
+47 
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+29
+Access Control: Database High
+URL: null
+src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/
+JpaVersionCatalog.java, line 35 (Access Control: Database) High
+48  @PostMapping("/export")
+49  public void export(@Valid @RequestBody DiffExportRequest request,
+50  @RequestHeader("Authorization") String token,
+51  HttpServletResponse response) throws IOException {
+52  DiffReportExporter exporter = exporters.require(DiffExportRequestMapper.formatOf(request));
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.diffexport.adapter.TemplateVersionQueryRepository.findByReportId()
+Enclosing Method: candidatesFor()
+File: src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/JpaVersionCatalog.java:35
+Taint Flags: PRIMARY_KEY, WEB, XSS
+32 
+33  // Every live row gets "ended = last update"; the classifier then marks the one current row as open-ended.
+34  List<VersionInfo> liveRows = new ArrayList<>();
+35  for (TemplateVersionView t : templateRepository.findByReportId(reportId, TemplateVersionView.class)) {
+36  liveRows.add(new VersionInfo(VersionSource.LIVE, t.getTemplateId(), t.getTemplateId(), t.getReportId(),
+37  t.getVersionNo(), t.getStatus(), t.getTemplateName(), t.getCreatedBy(), t.getCreatedAt(),
+38  t.getUpdatedBy(), t.getUpdatedAt() != null ? t.getUpdatedAt() : t.getCreatedAt(), t.getRemarks()));
+src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/
+JpaVersionCatalog.java, line 27 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: export(0)
+From: com.fincore.TemplateConfigurationService.controller.TemplateDiffExportControl
+ler.export
+File: src/main/java/com/fincore/TemplateConfigurationService/controller/TemplateDif
+fExportController.java:49
+URL: null
+46  private final JwtUtil jwtUtil;
+47 
+48  @PostMapping("/export")
+49  public void export(@Valid @RequestBody DiffExportRequest request,
+50  @RequestHeader("Authorization") String token,
+51  HttpServletResponse response) throws IOException {
+52  DiffReportExporter exporter = exporters.require(DiffExportRequestMapper.formatOf(request));
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+30
+Access Control: Database High
+URL: null
+src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/
+JpaVersionCatalog.java, line 27 (Access Control: Database) High
+Sink Details
+Sink: com.fincore.TemplateConfigurationService.diffexport.adapter.HistoryVersionQueryRepository.findByReportId()
+Enclosing Method: candidatesFor()
+File: src/main/java/com/fincore/TemplateConfigurationService/diffexport/adapter/JpaVersionCatalog.java:27
+Taint Flags: PRIMARY_KEY, WEB, XSS
+24  public List<VersionInfo> candidatesFor(String reportId) {
+25  List<VersionInfo> out = new ArrayList<>();
+26 
+27  for (HistoryVersionView h : historyRepository.findByReportId(reportId, HistoryVersionView.class)) {
+28  out.add(new VersionInfo(VersionSource.HISTORY, String.valueOf(h.getHistoryId()), h.getTemplateId(),
+29  h.getReportId(), h.getVersionNo(), h.getStatus(), h.getTemplateName(), h.getCreatedBy(),
+30  h.getCreatedAt(), h.getArchivedBy(), h.getArchivedAt(), h.getRemarks()));
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 75 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: createRequest(0)
+From: com.fincore.TemplateConfigurationService.controller.TemplateController.create
+Request
+File: src/main/java/com/fincore/TemplateConfigurationService/controller/TemplateCon
+troller.java:248
+URL: null
+245  @PostMapping("/template-requests/create")
+246  @ResponseStatus(HttpStatus.CREATED)
+247  public TemplateRequest createRequest(
+248  @Valid @RequestBody CreateTemplateRequestDto dto,
+249  @RequestHeader("Authorization") String token) throws JsonProcessingException {
+250  return templateRequestService.createRequest(dto, jwtUtil.getUserIdFromToken(token), token);
+251  }
+Sink Details
+Sink: 
+com.fincore.TemplateConfigurationService.requests.repository.TemplateRequestRepository.findByTargetIdAndReqStatus()
+Enclosing Method: createRequest()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:75
+Taint Flags: PRIMARY_KEY, WEB, XSS
+72  throw new BadRequestException("reportId is required");
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+31
+Access Control: Database High
+URL: null
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 75 (Access Control: Database) High
+73  }
+74 
+75  List<TemplateRequest> duplicates = templateRequestRepository.findByTargetIdAndReqStatus(targetId, RequestStatus.PENDING);
+76  if (!duplicates.isEmpty()) {
+77  throw new DataIntegrityViolationException("A pending request for this template already exists");
+78  }
+src/main/java/com/fincore/TemplateConfigurationService/requests/service/
+TemplateRequestServiceImpl.java, line 144 (Access Control: Database) High
+Issue Details
+Kingdom: Security Features
+Scan Engine: SCA (Data Flow)
+Source Details
+Source: processRequest(0)
+From: com.fincore.TemplateConfigurationService.controller.TemplateController.proces
+sRequest
+File: src/main/java/com/fincore/TemplateConfigurationService/controller/TemplateCon
+troller.java:265
+URL: null
+262 
+263  @PatchMapping("/template-requests/process")
+264  public TemplateRequest processRequest(
+265  @Valid @RequestBody ProcessTemplateRequestDto dto,
+266  @RequestHeader("Authorization") String token) throws JsonProcessingException {
+267  return templateRequestService.processRequest(dto, jwtUtil.getUserIdFromToken(token));
+268  }
+Sink Details
+Sink: org.springframework.data.repository.CrudRepository.findById()
+Enclosing Method: processRequest()
+File: src/main/java/com/fincore/TemplateConfigurationService/requests/service/TemplateRequestServiceImpl.java:144
+Taint Flags: NUMBER, PRIMARY_KEY, WEB
+141  @Override
+142  @Transactional(rollbackFor = Exception.class)
+143  public TemplateRequest processRequest(ProcessTemplateRequestDto dto, String executorId) throws JacksonException {
+144  TemplateRequest request = templateRequestRepository.findById(dto.getRequestId()).orElseThrow(() -> new 
+TemplateNotFoundException("Request not found: " + dto.getRequestId()));
+145 
+146  if (executorId.equals(request.getCreatorId())) {
+147  throw new IllegalStateException("Self-approval is not allowed");
