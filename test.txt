@@ -1,36 +1,7 @@
- public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-                // 1. Disable CSRF (Stateless API)
-                .csrf(csrf -> csrf.disable())
-
-//                .headers(headers -> headers.contentSecurityPolicy(csp -> csp
-//                        .policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;")))
-
-                // 2. Apply Centralized CORS Policy
-                .cors(cors -> cors.configurationSource(commonSecurityConfig.corsConfigurationSource()))
-
-                // 3. Stateless Session (No JSESSIONID)
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
-                // 4. Authorization Rules
-                .authorizeHttpRequests(authz -> authz
-                        // Public Endpoints
-//                        .requestMatchers("/actuator/**", "/auth/**", "/error", "/api/**").permitAll()
-                          .requestMatchers("/actuator/**", "/auth/**", "/error").permitAll()
-                        // All other endpoints require Authentication (and RBAC filter check)
-                        .anyRequest().authenticated()
-                )
-
-                // 5. Add the "Distributed Gateway" Filter
-                .addFilterBefore(new ContextRbacFilter(redisTemplate, jwtUtil), UsernamePasswordAuthenticationFilter.class);
-
-        return http.build();
-    }
-}
-HTML5: Missing Content Security Policy
+Mass Assignment: Insecure Binder Configuration
 SCA
-1
-1
+2
+2
 WebInspect
 0
 0
@@ -38,25 +9,75 @@ SecurityScope
 0
 0
 Total
-1
-1
-Critical
-Package: com.fincore.TemplateConfigurationService.config
-src/main/java/com/fincore/TemplateConfigurationService/config/SecurityConfig.java, line 
-42 (HTML5: Missing Content Security Policy)
-Critical
+2
+2
+High
+Package: com.fincore.TemplateConfigurationService.controller
+src/main/java/com/fincore/TemplateConfigurationService/controller/
+TemplateController.java, line 298 (Mass Assignment: Insecure Binder Configuration)
+High
 Issue Details
-Kingdom: Encapsulation
+Kingdom: API Abuse
 Scan Engine: SCA (Structural)
 Sink Details
-Sink: Function: securityFilterChain
-Enclosing Method: securityFilterChain()
-File: src/main/java/com/fincore/TemplateConfigurationService/config/SecurityConfig.java:42
+Sink: Function: rollback
+Enclosing Method: rollback()
+File: src/main/java/com/fincore/TemplateConfigurationService/controller/TemplateController.java:298
 Taint Flags: 
-39  private CommonSecurityConfig commonSecurityConfig; // Wire in the CORS config
-40 
-41  @Bean
-42  public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-43  http
-44  // 1. Disable CSRF (Stateless API)
-45  .csrf(csrf -> csrf.disable()
+295  // ROLLBACK TEMPLATE
+296  // ------------------------------------------------
+297  @PostMapping("/rollback")
+298  public ResponseEntity<ApiResponse> rollback(
+299  @RequestBody TemplateRollbackRequestDto dto,
+300  @RequestHeader("Authorization") String token) throws JsonProcessingException {
+301  templateRequestService.rollbackTemplate(dto,token,jwtUtil.getUserIdFromToken(token));
+src/main/java/com/fincore/TemplateConfigurationService/controller/
+TemplateController.java, line 237 (Mass Assignment: Insecure Binder Configuration)
+Issue Details
+High
+Kingdom: API Abuse
+Scan Engine: SCA (Structural)
+Sink Details
+Sink: Function: compareTemplates
+Dec 16, 2026, 7:29 AM
+© Copyright [2008-2026] Micro Focus or one of its affiliates.
+83
+Mass Assignment: Insecure Binder Configuration
+High
+Package: com.fincore.TemplateConfigurationService.controller
+src/main/java/com/fincore/TemplateConfigurationService/controller/
+TemplateController.java, line 237 (Mass Assignment: Insecure Binder Configuration)
+High
+Enclosing Method: compareTemplates()
+File: src/main/java/com/fincore/TemplateConfigurationService/controller/TemplateController.java:237
+Taint Flags: 
+234 
+235 
+236  @PostMapping("/template-diff")
+237  public TemplateDiffResponseDto compareTemplates(
+238  @RequestBody TemplateDiffRequest request
+239  ) {
+240  log.info("Display the CompareTemplate dialog box {}", request.getRequestId());
+----------------------------------------
+line 237 @PostMapping("/template-diff")
+    public TemplateDiffResponseDto compareTemplates(
+            @RequestBody TemplateDiffRequest request
+    ) {
+        log.info("Display the CompareTemplate dialog box {}", request.getRequestId());
+        return templateDiffService.compareByRequestId(request.getRequestId());
+    }
+
+line 298 @PostMapping("/rollback")
+    public ResponseEntity<ApiResponse> rollback(
+            @RequestBody TemplateRollbackRequestDto dto,
+            @RequestHeader("Authorization") String token) throws JsonProcessingException {
+        templateRequestService.rollbackTemplate(dto,token,jwtUtil.getUserIdFromToken(token));
+        ApiResponse response = ApiResponse.builder()
+                .message("Request created successfully.")
+                .status("SUCCESS")
+                .timestamp(LocalDateTime.now())
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+}
