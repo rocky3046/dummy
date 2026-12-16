@@ -1,173 +1,161 @@
-@Service("LhoManagerService")
-public class LhoManagerServiceImpl implements LhoManagerService {
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
 
-    Logger log = LogManager.getLogger(LhoManagerServiceImpl.class.getName());
+    <groupId>com.tcs.fincore</groupId>
+    <artifactId>template-config-service</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>template-config-service</name>
+    <description>Service to manage report templates, variants, params and filter rules</description>
 
-    final
-    LhoManagerRepository lhoManagerRepository;
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.0</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
 
-    @Autowired
-    LfarStatusRepository lfarStatusRepository;
+    <properties>
+        <java.version>21</java.version>
+        <tomcat.version>11.0.29</tomcat.version>
+        <netty.version>4.2.17.Final</netty.version>
+        <jackson-bom.version>3.3.0</jackson-bom.version>
+        <jackson-2-bom.version>2.23.0</jackson-2-bom.version>
+        <spring-framework.version>7.0.9</spring-framework.version>
+        <commons-codec.version>1.23.0</commons-codec.version>
+        <json.version>20260814</json.version>
+        <logback.version>1.6.6</logback.version>
+        <log4j2.version>2.26.1</log4j2.version>
+        </properties>
 
-    public LhoManagerServiceImpl(LhoManagerRepository lhoManagerRepository) {
-        this.lhoManagerRepository = lhoManagerRepository;
-    }
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
 
-    @Override
-    public Map<String, Object> branchList(Map<String, Object> payload) {
-        Map<String, Object> user = (Map<String, Object>) payload.get("user");
-        Map<String, Object> data = (Map<String, Object>) payload.get("data");
-        Map<String, Object> reportList = new HashMap<>();
-        String currentQED = user.get("quarterEndDate").toString();
-        String circleCode = user.get("circleCode").toString();
-        String quarterDate = data.get("quarterDate").toString();
-        log.info("cqed: {} qed: {}", currentQED, quarterDate);
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
 
-        log.info("current quarter date so list from report_submission");
-        reportList.put("branchList", lhoManagerRepository.getCurrBranchList(currentQED, circleCode));
-
-
-        return reportList;
-    }
-
-    @Override
-    public Map<String, Object> quarterList(Map<String, Object> payload) {
-        Map<String, Object> user = (Map<String, Object>) payload.get("user");
-        String quarterDate = user.get("quarterEndDate").toString();
-        Map<String, Object> quarterList = new HashMap<>();
-        List<String> quarter = lhoManagerRepository.getQuarterList();
-        quarterList.put("quarterList", quarter);
-        return quarterList;
-    }
-
-    @Override
-    public Map<String, Object> reportList(Map<String, Object> payload) {
-        Map<String, Object> result = new HashMap<>();
-
-        try {
-            Map<String, Object> user = (Map<String, Object>) payload.get("user");
-            Map<String, Object> data = (Map<String, Object>) payload.get("data");
-
-            String quarterDate = (String) data.get("quarterDate");
-            log.info("Quarter Date: {}" + quarterDate);
-
-            String branchCode = (String) data.get("branchCode");
-            log.info("branch_code: {}" + branchCode);
-
-            List<Map<String, Object>> reportList = lhoManagerRepository.getReportList(quarterDate, branchCode);
-            result.put("reportList", reportList);
-            result.put("status", true);
-            log.info("Report List retrieved :  {}", reportList);
-
-        } catch (Exception e) {
-            log.info("Exception occurred while fetching report List to download : " + e.getMessage());
-            result.put("reportList", null);
-            result.put("status", false);
-        }
-
-        return result;
-    }
-
-    @Override
-    public int rejectReport(Map<String, Object> payload) {
-        int result = 0;
-
-        try {
-            Map<String, Object> user = (Map<String, Object>) payload.get("user");
-            Map<String, Object> data = (Map<String, Object>) payload.get("data");
-
-            String pfNumber = user.get("pf_number").toString();
-            String submissionId = String.valueOf(data.get("submissionId"));
-            String branchCode = (String) user.get("branch_code");
-            String quarterDate = (String) user.get("quarterEndDate");
-            String remarks = "Rejected by LHO Manager";
-            String rejectStatus = "36";
-
-            int reject = lhoManagerRepository.rejectReport(pfNumber, submissionId);
-            if (reject > 0) {
-                result = 1;
-                insertLfarStatus(user, rejectStatus, submissionId, remarks, data.get("reportId").toString());
-                log.info("Lfar Status Updated");
-                lhoManagerRepository.updateBrTrackStatusLhoReject(rejectStatus, quarterDate, branchCode);
-                log.info("BR Status Updated");
-                log.info("reject report successful : {}", reject);
-            }
-        } catch (Exception e) {
-            log.error("Exception occurred in reject report : {}", e.getMessage());
-        }
-
-        return result;
-    }
-
-    @Override
-    public int rejectCompliance(Map<String, Object> payload) {
-        int result = 0;
-        try {
-//            Map<String, Object> user = (Map<String, Object>) payload.get("user");
-            Map<String, Object> data = (Map<String, Object>) payload.get("data");
-
-            String submissionId = String.valueOf(data.get("submissionId"));
-            String branchCode = (String) data.get("branchCode");
-            String quarterDate = (String) data.get("quarterDate");
-            String rejectStatus = "36";
-
-            int reject = lhoManagerRepository.rejectCompliance(branchCode, submissionId);
-            int rejectComplianceCount = lhoManagerRepository.getComplianceRejectCount(branchCode, quarterDate);
-            log.info("rejectComplianceCount : {}", rejectComplianceCount);
-            if (reject > 0 && rejectComplianceCount == 6) {
-                result = 1;
-                lhoManagerRepository.updateBrTrackStatusLhoReject(rejectStatus, quarterDate, branchCode);
-                log.info("BR Status Updated");
-                log.info("compliance reject successful");
-            }else if(reject > 0){
-                result = 1;
-                log.info("BR Status Not Updated");
-                log.info("compliance reject successful");
-            }else {
-                log.info("compliance reject not successful");
-                log.info("BR Status Not Updated");
-            }
-
-        } catch (Exception e) {
-            log.error("Exception occurred in rejectCompliance report : {}", e.getMessage());
-            result = 0;
-        }
-        return result;
-    }
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-tomcat</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
 
 
-    /**
-     * @Category: Private Functions
-     */
-    private void insertLfarStatus(Map<String, Object> user, String status, String submissionId, String remarks,
-                                  String reportId) {
-        try {
-            LfarStatus sts = new LfarStatus();
-            SimpleDateFormat formatter = new SimpleDateFormat("dd/MM/yyyy");
+        <dependency>
+            <groupId>com.oracle.database.jdbc</groupId>
+            <artifactId>ojdbc11</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.json</groupId>
+            <artifactId>json</artifactId>
+            <version>20240303</version>
+        </dependency>
 
-            log.info("Inside insertLfarStatus");
-            sts.setBranchCode(user.get("branch_code").toString());
-            sts.setCircleCode(user.get("circleCode").toString());
-            sts.setRoCode(user.get("roCode").toString());
-            sts.setQuarterDate(formatter.parse(user.get("quarterEndDate").toString()));
-            sts.setCrsAuditable(user.get("auditStatus").toString());
-            sts.setSubmissionIdFk(submissionId);
-            sts.setReportId(reportId);
-            sts.setCurrentStatus(CommonConstants.getStat(status));
-            sts.setStatus(status);
-            sts.setRemarks(remarks);
-            sts.setLastUpdateDate(LocalDateTime.now());
-            sts.setNilFlag("N");
-            sts.setUserId(user.get("pf_number").toString());
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.12.6</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.12.6</version>
+        </dependency>
 
-            log.info("sts : " + sts);
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.12.6</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+            <version>25.0.0</version>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
 
-            lfarStatusRepository.save(sts);
+        <dependency>
+            <groupId>com.fincore</groupId>
+            <artifactId>common-utilities</artifactId>
+            <version>2.0.0</version>
+        </dependency>
 
-        } catch (ParseException e) {
-            log.error("Error parsing date {}", e.getMessage());
-        }
-    }
+        <dependency>
+            <groupId>org.springframework.data</groupId>
+            <artifactId>spring-data-redis</artifactId>
+        </dependency>
 
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
 
-}
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>6.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-jexl3</artifactId>
+            <version>3.3</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>net.logstash.logback</groupId>
+            <artifactId>logstash-logback-encoder</artifactId>
+            <version>7.4</version>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
